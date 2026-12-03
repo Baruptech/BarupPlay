@@ -1,6 +1,5 @@
-import { NextResponse } from "next/server";
 
-export const runtime = "nodejs";
+import { NextResponse } from "next/server";
 
 function extractTrackId(input: string): string | null {
   const cleaned = input.trim();
@@ -15,7 +14,9 @@ function extractTrackId(input: string): string | null {
     // Only allow official Spotify domains
     if (
       url.protocol !== "https:" ||
-      !["open.spotify.com", "spotify.com"].includes(url.hostname.replace(/^www\./, ""))
+      !["open.spotify.com", "spotify.com"].includes(
+        url.hostname.replace(/^www\./, "")
+      )
     ) {
       return null;
     }
@@ -104,7 +105,10 @@ export async function POST(request: Request) {
     console.error("Spotify metadata error:", error);
 
     return NextResponse.json(
-      { error: "Something went wrong while fetching the track. Please try again." },
+      {
+        error:
+          "Something went wrong while fetching the track. Please try again.",
+      },
       { status: 500 }
     );
   }
