@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import MobileNavigation from "@/components/MobileNavigation";
+import DirectAudioDownloader from "@/components/DirectAudioDownloader";
 import {
   Music2,
   Search,
@@ -404,7 +405,7 @@ export default function HomePage() {
                 </div>
               </div>
             )}
-
+{activeTab === "home" && <DirectAudioDownloader />}
             {/* Song result + player */}
             {activeTab === "home" && song && (
               <section className="mb-10">
