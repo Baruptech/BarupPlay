@@ -350,30 +350,26 @@ export default function HomePage() {
                     Paste a Spotify track link to discover its details, explore
                     its artwork and listen through the official Spotify player.
                   </p>
-
-                <form
-  onSubmit={searchSong}
-  className="mt-8 flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#031C13]/80 p-2.5 sm:flex-row sm:items-center"
->
+                  <form
+                    onSubmit={searchSong}
+                    className="mt-8 flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#031C13]/80 p-2.5 sm:flex-row sm:items-center"
+                  >
                     <div className="flex min-w-0 flex-1 items-center gap-3 px-3">
                       <Link2 className="shrink-0 text-[#00D978]" size={20} />
-                     <input
-  type="url"
-  value={url}
-  onChange={(e) => {
-    setUrl(e.target.value);
-    setError("");
-  }}
-  onPaste={(e) => {
-    // Optional: auto-clear error on paste
-    setError("");
-  }}
-  placeholder="Paste Spotify track link here..."
-  className="min-w-0 w-full bg-transparent py-3.5 text-sm text-white outline-none placeholder:text-gray-500"
-  autoComplete="off"
-  autoCorrect="off"
-  spellCheck={false}
-/>
+                      <input
+                        type="url"
+                        value={url}
+                        onChange={(e) => {
+                          setUrl(e.target.value);
+                          setError("");
+                        }}
+                        onPaste={() => setError("")}
+                        placeholder="Paste Spotify track link here..."
+                        className="min-w-0 w-full bg-transparent py-3.5 text-sm text-white outline-none placeholder:text-gray-500"
+                        autoComplete="off"
+                        autoCorrect="off"
+                        spellCheck={false}
+                      />
                     </div>
 
                     <button

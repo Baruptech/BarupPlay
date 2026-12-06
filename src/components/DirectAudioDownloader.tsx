@@ -1,4 +1,3 @@
-\
 "use client";
 
 import { useState, type FormEvent } from "react";
@@ -46,7 +45,9 @@ export default function DirectAudioDownloader() {
 
       const blob = await response.blob();
       const disposition = response.headers.get("content-disposition") || "";
-      const filenameMatch = disposition.match(/filename\*=UTF-8''([^;]+)|filename="([^"]+)"/i);
+      const filenameMatch = disposition.match(
+        /filename\*=UTF-8''([^;]+)|filename="([^"]+)"/i
+      );
       const filename = filenameMatch
         ? decodeURIComponent(filenameMatch[1] || filenameMatch[2])
         : "barupplay-audio";
@@ -65,7 +66,9 @@ export default function DirectAudioDownloader() {
     } catch (error) {
       setIsError(true);
       setMessage(
-        error instanceof Error ? error.message : "The download failed. Please try again."
+        error instanceof Error
+          ? error.message
+          : "The download failed. Please try again."
       );
     } finally {
       setLoading(false);
@@ -86,7 +89,10 @@ export default function DirectAudioDownloader() {
         </div>
       </div>
 
-      <form onSubmit={handleDownload} className="flex flex-col gap-3 sm:flex-row">
+      <form
+        onSubmit={handleDownload}
+        className="flex flex-col gap-3 sm:flex-row"
+      >
         <label className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-white/10 bg-[#031C13] px-4">
           <Link2 size={18} className="shrink-0 text-[#00D978]" />
           <input
@@ -105,7 +111,11 @@ export default function DirectAudioDownloader() {
           disabled={loading || !audioUrl.trim()}
           className="flex items-center justify-center gap-2 rounded-xl bg-[#00D978] px-6 py-4 text-sm font-black text-[#031C13] transition hover:bg-[#39FF88] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {loading ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
+          {loading ? (
+            <Loader2 size={18} className="animate-spin" />
+          ) : (
+            <Download size={18} />
+          )}
           {loading ? "Preparing..." : "Download audio"}
         </button>
       </form>
@@ -125,9 +135,9 @@ export default function DirectAudioDownloader() {
 
       <p className="mt-4 flex items-start gap-2 text-[11px] leading-5 text-gray-500">
         <ShieldCheck size={14} className="mt-0.5 shrink-0 text-[#00D978]" />
-        Spotify track links provide playback and metadata, not downloadable MP3 files.
-        BarupPlay only downloads direct audio files from hosts approved by the site owner.
-        Maximum file size: 100 MB.
+        Spotify track links provide playback and metadata, not downloadable MP3
+        files. BarupPlay only downloads direct audio files from hosts approved
+        by the site owner. Maximum file size: 100 MB.
       </p>
     </section>
   );
