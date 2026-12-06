@@ -1,4 +1,3 @@
-\
 import { NextResponse } from "next/server";
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100 MB
@@ -31,7 +30,7 @@ function safeFilename(pathname: string): string {
   try {
     decoded = decodeURIComponent(raw);
   } catch {
-    // Keep the original path segment if decoding fails.
+    // keep original
   }
 
   const cleaned = decoded
@@ -49,7 +48,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "Downloads are not configured yet. The site owner must add approved audio file hosts to BARUPPLAY_DOWNLOAD_HOSTS.",
+          "Downloads are not configured yet. Add approved audio hosts to BARUPPLAY_DOWNLOAD_HOSTS.",
       },
       { status: 503 }
     );
@@ -59,7 +58,7 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    sourceUrl = new URL(String(body.url || ""));
+    sourceUrl = new URL(String(body.url || "").trim());
   } catch {
     return NextResponse.json(
       { error: "Please enter a valid direct audio file URL." },

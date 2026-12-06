@@ -1,179 +1,111 @@
 import { NextResponse } from "next/server";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+function extractTrackId(input: string): string | null {
+  const cleaned = input.trim();
 
-const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100 MB
-const AUDIO_TYPES = new Set([
-  "audio/mpeg",
-  "audio/mp3",
-  "audio/mp4",
-  "audio/aac",
-  "audio/ogg",
-  "audio/wav",
-  "audio/x-wav",
-  "audio/flac",
-  "audio/webm",
-  "audio/opus",
-  "application/octet-stream",
-]);
+  // Handle spotify:track:URI
+  const uriMatch = cleaned.match(/^spotify:track:([A-Za-z0-9]{22})$/i);
+  if (uriMatch) return uriMatch[1];
 
-function allowedHosts(): Set<string> {
-  return new Set(
-    (process.env.BARUPPLAY_DOWNLOAD_HOSTS || "")
-      .split(",")
-      .map((host) => host.trim().toLowerCase())
-      .filter(Boolean)
-  );
-}
-
-function safeFilename(pathname: string): string {
-  const raw = pathname.split("/").filter(Boolean).pop() || "barupplay-audio";
-  let decoded = raw;
   try {
-    decoded = decodeURIComponent(raw);
+    const url = new URL(cleaned);
+
+    // Only allow official Spotify domains
+    if (
+      url.protocol !== "https:" ||
+      !["open.spotify.com", "spotify.com"].includes(
+        url.hostname.replace(/^www\./, "")
+      )
+    ) {
+      return null;
+    }
+
+    // Support /track/ID and /intl-xx/track/ID
+    const pathMatch = url.pathname.match(
+      /(?:\/intl-[a-z]{2})?\/track\/([A-Za-z0-9]{22})/i
+    );
+
+    if (pathMatch) return pathMatch[1];
   } catch {
-    // keep original
+    return null;
   }
 
-  const cleaned = decoded
-    .replace(/[^\w.\- ()]/g, "_")
-    .replace(/^\.+/, "")
-    .slice(0, 120);
-
-  return cleaned || "barupplay-audio";
+  return null;
 }
 
 export async function POST(request: Request) {
-  const hosts = allowedHosts();
-
-  if (hosts.size === 0) {
-    return NextResponse.json(
-      {
-        error:
-          "Downloads are not configured yet. Add approved audio hosts to BARUPPLAY_DOWNLOAD_HOSTS.",
-      },
-      { status: 503 }
-    );
-  }
-
-  let sourceUrl: URL;
-
   try {
     const body = await request.json();
-    sourceUrl = new URL(String(body.url || "").trim());
-  } catch {
-    return NextResponse.json(
-      { error: "Please enter a valid direct audio file URL." },
-      { status: 400 }
-    );
-  }
+    const input = String(body.url || "").trim();
 
-  if (
-    sourceUrl.protocol !== "https:" ||
-    sourceUrl.username ||
-    sourceUrl.password ||
-    (sourceUrl.port && sourceUrl.port !== "443") ||
-    !hosts.has(sourceUrl.hostname.toLowerCase())
-  ) {
-    return NextResponse.json(
-      {
-        error:
-          "This audio host is not approved for downloads. Use a direct audio link from an approved source.",
-      },
-      { status: 403 }
-    );
-  }
-
-  try {
-    const upstream = await fetch(sourceUrl.toString(), {
-      method: "GET",
-      redirect: "error",
-      cache: "no-store",
-      signal: AbortSignal.timeout(30_000),
-      headers: {
-        Accept: "audio/*, application/octet-stream;q=0.9",
-      },
-    });
-
-    if (!upstream.ok || !upstream.body) {
+    if (!input) {
       return NextResponse.json(
-        { error: "The audio file could not be retrieved from its source." },
+        { error: "Please paste a Spotify track link." },
+        { status: 400 }
+      );
+    }
+
+    const trackId = extractTrackId(input);
+
+    if (!trackId) {
+      return NextResponse.json(
+        {
+          error:
+            "This doesn't look like a valid Spotify track link. Please use a link that starts with open.spotify.com/track/...",
+        },
+        { status: 400 }
+      );
+    }
+
+    const canonicalUrl = `https://open.spotify.com/track/${trackId}`;
+
+    const response = await fetch(
+      `https://open.spotify.com/oembed?url=${encodeURIComponent(canonicalUrl)}`,
+      {
+        headers: {
+          Accept: "application/json",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(10000),
+      }
+    );
+
+    if (!response.ok) {
+      return NextResponse.json(
+        {
+          error:
+            "Spotify could not find this track. Please check the link and try again.",
+        },
         { status: 502 }
       );
     }
 
-    const contentType = (upstream.headers.get("content-type") || "")
-      .split(";")[0]
-      .trim()
-      .toLowerCase();
+    const data = await response.json();
 
-    if (!AUDIO_TYPES.has(contentType) && !contentType.startsWith("audio/")) {
-      await upstream.body.cancel();
+    if (!data.title || !data.thumbnail_url) {
       return NextResponse.json(
-        { error: "The supplied link does not point to a supported audio file." },
-        { status: 415 }
+        { error: "Incomplete track information received from Spotify." },
+        { status: 502 }
       );
     }
 
-    const announcedLength = Number(upstream.headers.get("content-length") || 0);
-    if (announcedLength > MAX_FILE_SIZE) {
-      await upstream.body.cancel();
-      return NextResponse.json(
-        { error: "The audio file is larger than the 100 MB download limit." },
-        { status: 413 }
-      );
-    }
-
-    const reader = upstream.body.getReader();
-    let bytesSent = 0;
-
-    const limitedStream = new ReadableStream<Uint8Array>({
-      async pull(controller) {
-        try {
-          const { done, value } = await reader.read();
-          if (done) {
-            controller.close();
-            return;
-          }
-
-          bytesSent += value.byteLength;
-          if (bytesSent > MAX_FILE_SIZE) {
-            await reader.cancel();
-            controller.error(new Error("Audio file exceeds the 100 MB limit."));
-            return;
-          }
-
-          controller.enqueue(value);
-        } catch (error) {
-          controller.error(error);
-        }
-      },
-      cancel() {
-        return reader.cancel();
-      },
-    });
-
-    const filename = safeFilename(sourceUrl.pathname);
-    const encodedFilename = encodeURIComponent(filename);
-
-    return new Response(limitedStream, {
-      status: 200,
-      headers: {
-        "Content-Type": contentType || "application/octet-stream",
-        "Content-Disposition": `attachment; filename="${filename}"; filename*=UTF-8''${encodedFilename}`,
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
+    return NextResponse.json({
+      id: trackId,
+      title: data.title,
+      artist: data.author_name || "Unknown artist",
+      artwork: data.thumbnail_url,
+      spotifyUrl: canonicalUrl,
+      embedUrl: `https://open.spotify.com/embed/track/${trackId}`,
     });
   } catch (error) {
-    console.error("BarupPlay audio download error:", error);
+    console.error("Spotify metadata error:", error);
+
     return NextResponse.json(
       {
         error:
-          "The download could not be completed. Check the link and try again.",
+          "Something went wrong while fetching the track. Please try again.",
       },
-      { status: 502 }
+      { status: 500 }
     );
   }
 }
